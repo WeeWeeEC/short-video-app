@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ShortFeed</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body, html { height: 100%; background: #000; color: #fff; font-family: sans-serif; overflow: hidden; }
+    .feed {
+      height: 100vh;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+    }
+    .feed::-webkit-scrollbar { display: none; }
+    .video-card {
+      position: relative;
+      height: 100vh;
+      width: 100vw;
+      scroll-snap-align: start;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #111;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    .overlay {
+      position: absolute;
+      bottom: 30px;
+      left: 16px;
+      right: 80px;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    }
+    .actions {
+      position: absolute;
+      right: 16px;
+      bottom: 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      align-items: center;
+    }
+    .btn {
+      background: rgba(0,0,0,0.4);
+      border: none;
+      color: white;
+      font-size: 24px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .liked { color: #ff2d55; }
+    .count { font-size: 12px; margin-top: 4px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="feed" id="feed"></div>
+
+  <script>
+    const videos = [
+      { url: "https://mixkit.co", user: "@nature_vibes", desc: "Spring breeze in slow motion #nature", likes: 142 },
+      { url: "https://mixkit.co", user: "@ocean_daily", desc: "Morning waves hitting the shore", likes: 89 },
+      { url: "https://mixkit.co", user: "@cosmos_clips", desc: "Deep space timelapse", likes: 530 }
+    ];
+
+    const feed = document.getElementById('feed');
+
+    videos.forEach((v) => {
+      const card = document.createElement('div');
+      card.className = 'video-card';
+      card.innerHTML = `
+        <video src="${v.url}" loop playsinline muted></video>
+        <div class="overlay">
+          <h3>${v.user}</h3>
+          <p>${v.desc}</p>
+        </div>
+        <div class="actions">
+          <div>
+            <button class="btn like-btn">♥</button>
+            <div class="count">${v.likes}</div>
+          </div>
+        </div>
+      `;
+      
+      const video = card.querySelector('video');
+      card.addEventListener('click', (e) => {
+        if (e.target.classList.contains('like-btn')) return;
+        video.muted = false;
+        video.paused ? video.play() : video.pause();
+      });
+
+      const likeBtn = card.querySelector('.like-btn');
+      const countEl = card.querySelector('.count');
+      likeBtn.addEventListener('click', () => {
+        const isLiked = likeBtn.classList.toggle('liked');
+        countEl.textContent = isLiked ? v.likes + 1 : v.likes;
+      });
+
+      feed.appendChild(card);
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        const video = entry.target.querySelector('video');
+        if (entry.isIntersecting) {
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+          video.currentTime = 0;
+        }
+      });
+    }, { threshold: 0.7 });
+
+    document.querySelectorAll('.video-card').forEach(card => observer.observe(card));
+  </script>
+</body>
+</html>
