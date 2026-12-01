@@ -3,117 +3,393 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ShortFeed</title>
+  <title>BoltVids</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body, html { height: 100%; background: #000; color: #fff; font-family: sans-serif; overflow: hidden; }
-    .feed {
-      height: 100vh;
-      overflow-y: scroll;
-      scroll-snap-type: y mandatory;
-      scrollbar-width: none;
-    }
-    .feed::-webkit-scrollbar { display: none; }
-    .video-card {
-      position: relative;
-      height: 100vh;
-      width: 100vw;
-      scroll-snap-align: start;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background: #111;
-    }
+    body, html { height: 100%; background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, sans-serif; overflow: hidden; }
+    
+    /* Screens */
+    .screen { display: none; height: calc(100vh - 60px); width: 100vw; overflow-y: auto; }
+    .screen.active { display: block; }
+    
+    /* Video Feed */
+    #feed-screen { scroll-snap-type: y mandatory; scrollbar-width: none; background: #000; }
+    #feed-screen::-webkit-scrollbar { display: none; }
+    .video-card { position: relative; height: calc(100vh - 60px); width: 100vw; scroll-snap-align: start; display: flex; justify-content: center; align-items: center; background: #0a0a0a; }
     video { width: 100%; height: 100%; object-fit: cover; }
-    .overlay {
-      position: absolute;
-      bottom: 30px;
-      left: 16px;
-      right: 80px;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
-    }
-    .actions {
-      position: absolute;
-      right: 16px;
-      bottom: 40px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-      align-items: center;
-    }
-    .btn {
-      background: rgba(0,0,0,0.4);
-      border: none;
-      color: white;
-      font-size: 24px;
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      cursor: pointer;
-    }
-    .liked { color: #ff2d55; }
-    .count { font-size: 12px; margin-top: 4px; text-align: center; }
+    .overlay { position: absolute; bottom: 20px; left: 16px; right: 75px; text-shadow: 0 1px 4px rgba(0,0,0,0.9); pointer-events: none; }
+    .overlay h3 { font-size: 16px; margin-bottom: 4px; color: #fff; }
+    .overlay p { font-size: 14px; color: #eee; }
+    
+    /* Right Side Action Buttons */
+    .actions { position: absolute; right: 12px; bottom: 24px; display: flex; flex-direction: column; gap: 18px; align-items: center; }
+    .action-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+    .action-btn { background: rgba(0,0,0,0.45); border: none; color: white; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .action-btn svg { width: 24px; height: 24px; }
+    .liked svg { fill: #ff2d55; stroke: #ff2d55; }
+    .count { font-size: 12px; margin-top: 4px; font-weight: 600; text-shadow: 0 1px 3px #000; }
+
+    /* Menu Screens */
+    .menu-container { padding: 24px 20px; background: #0f172a; min-height: 100%; }
+    .menu-container h2 { margin-bottom: 16px; font-size: 22px; color: #fff; }
+    .input-group { margin-bottom: 16px; }
+    .input-group label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+    .input-box { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 15px; }
+    .primary-btn { width: 100%; padding: 14px; border-radius: 8px; border: none; background: #1d4ed8; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .primary-btn:disabled { background: #475569; }
+    .secondary-btn { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #3b82f6; background: transparent; color: #60a5fa; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+    .file-btn-row { display: flex; gap: 10px; margin-bottom: 16px; }
+    .file-label { flex: 1; padding: 14px; background: #1e293b; border: 1px dashed #3b82f6; border-radius: 8px; text-align: center; font-size: 14px; font-weight: 600; color: #60a5fa; cursor: pointer; }
+    input[type="file"] { display: none; }
+
+    /* Comments Drawer */
+    #comments-drawer { position: fixed; bottom: -100%; left: 0; right: 0; height: 65vh; background: #1e293b; border-top-left-radius: 16px; border-top-right-radius: 16px; z-index: 100; transition: bottom 0.25s ease; display: flex; flex-direction: column; }
+    #comments-drawer.open { bottom: 0; }
+    .drawer-header { padding: 14px 16px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+    .comments-list { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+    .comment-item { background: #0f172a; padding: 10px 12px; border-radius: 8px; }
+    .comment-user { font-size: 12px; color: #60a5fa; font-weight: 600; margin-bottom: 2px; }
+    .comment-text { font-size: 14px; color: #f1f5f9; }
+    .comment-form { padding: 10px; border-top: 1px solid #334155; display: flex; gap: 8px; background: #1e293b; }
+
+    /* Bottom Navigation Bar */
+    .navbar { position: fixed; bottom: 0; left: 0; right: 0; height: 60px; display: flex; justify-content: space-around; align-items: center; z-index: 50; transition: background 0.2s; }
+    .navbar.video-mode { background: #000; border-top: 1px solid #222; }
+    .navbar.video-mode .nav-btn svg { fill: none; stroke: #ffffff; stroke-width: 2; }
+    .navbar.menu-mode { background: #1d4ed8; border-top: 1px solid #2563eb; }
+    .navbar.menu-mode .nav-btn svg { fill: #ffffff; stroke: #ffffff; stroke-width: 1.5; }
+    
+    .nav-btn { background: none; border: none; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; width: 33%; }
+    .nav-btn svg { width: 24px; height: 24px; }
+    .empty-state { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; color: #94a3b8; }
   </style>
 </head>
 <body>
-  <div class="feed" id="feed"></div>
+
+  <!-- SCREEN 1: VIDEO FEED -->
+  <div id="feed-screen" class="screen active">
+    <div class="empty-state" id="feed-status">Loading BoltVids...</div>
+  </div>
+
+  <!-- SCREEN 2: CREATE / UPLOAD VIDEO -->
+  <div id="create-screen" class="screen">
+    <div class="menu-container">
+      <h2>Post to BoltVids</h2>
+      <div id="upload-auth-warning" style="display:none; background:#1e293b; padding:16px; border-radius:8px; margin-bottom:16px;">
+        <p style="margin-bottom:10px; font-size:14px;">You must be logged in to film or upload videos.</p>
+        <button class="primary-btn" onclick="switchTab('profile')">Go to Login / Sign Up</button>
+      </div>
+      <div id="upload-form-area">
+        <div class="file-btn-row">
+          <label class="file-label">
+            📹 Film Video
+            <input type="file" id="camera-input" accept="video/*" capture="environment" onchange="handleFileSelect(this)" />
+          </label>
+          <label class="file-label">
+            📁 Choose Gallery
+            <input type="file" id="gallery-input" accept="video/*" onchange="handleFileSelect(this)" />
+          </label>
+        </div>
+        <p id="selected-file-name" style="font-size:13px; color:#38bdf8; margin-bottom:16px;"></p>
+        <div class="input-group">
+          <label>Video Title</label>
+          <input type="text" id="video-title" class="input-box" placeholder="Give your video a catchy title..." />
+        </div>
+        <button class="primary-btn" id="upload-btn" onclick="uploadVideo()">Upload Video</button>
+        <p id="upload-progress" style="margin-top:12px; font-size:14px; color:#94a3b8; text-align:center;"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: PROFILE / LOGIN / SIGNUP -->
+  <div id="profile-screen" class="screen">
+    <div class="menu-container">
+      <h2>BoltVids Account</h2>
+      <div id="logged-out-view">
+        <div class="input-group">
+          <label>Username</label>
+          <input type="text" id="auth-username" class="input-box" placeholder="Choose a username" />
+        </div>
+        <div class="input-group">
+          <label>Password</label>
+          <input type="password" id="auth-password" class="input-box" placeholder="••••••••" />
+        </div>
+        <button class="primary-btn" onclick="handleAuth('login')">Log In</button>
+        <button class="secondary-btn" onclick="handleAuth('signup')">Create Account (Sign Up)</button>
+        <p id="auth-message" style="margin-top:12px; font-size:14px; color:#f87171;"></p>
+      </div>
+
+      <div id="logged-in-view" style="display:none;">
+        <div style="background:#1e293b; padding:16px; border-radius:8px; margin-bottom:16px;">
+          <p style="font-size:13px; color:#94a3b8;">Signed in as</p>
+          <p id="user-name-display" style="font-size:18px; font-weight:600; margin-top:4px;"></p>
+        </div>
+        <button class="secondary-btn" onclick="handleLogout()">Log Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMMENTS DRAWER -->
+  <div id="comments-drawer">
+    <div class="drawer-header">
+      <span>Comments</span>
+      <span style="cursor:pointer; padding:4px 8px;" onclick="closeComments()">✕</span>
+    </div>
+    <div class="comments-list" id="comments-list"></div>
+    <div class="comment-form">
+      <input type="text" id="comment-input" class="input-box" placeholder="Add a comment..." style="padding:10px;" />
+      <button class="primary-btn" style="width:auto; margin:0; padding:0 16px;" onclick="postComment()">Post</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav class="navbar video-mode" id="bottom-nav">
+    <button class="nav-btn" onclick="switchTab('feed')">
+      <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('create')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>
+      <span>Create</span>
+    </button>
+    <button class="nav-btn" onclick="switchTab('profile')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+      <span>Profile</span>
+    </button>
+  </nav>
 
   <script>
-    const videos = [
-      { url: "https://mixkit.co", user: "@nature_vibes", desc: "Spring breeze in slow motion #nature", likes: 142 },
-      { url: "https://mixkit.co", user: "@ocean_daily", desc: "Morning waves hitting the shore", likes: 89 },
-      { url: "https://mixkit.co", user: "@cosmos_clips", desc: "Deep space timelapse", likes: 530 }
-    ];
+    const API_URL = 'https://grandmagnum.eu/boltvids/api.php';
+    let currentUser = JSON.parse(localStorage.getItem('boltvids_user') || 'null');
+    let selectedVideoFile = null;
+    let activeVideoIdForComments = null;
 
-    const feed = document.getElementById('feed');
+    function updateUserUI() {
+      document.getElementById('logged-out-view').style.display = currentUser ? 'none' : 'block';
+      document.getElementById('logged-in-view').style.display = currentUser ? 'block' : 'none';
+      document.getElementById('upload-auth-warning').style.display = currentUser ? 'none' : 'block';
+      document.getElementById('upload-form-area').style.display = currentUser ? 'block' : 'none';
+      if (currentUser) document.getElementById('user-name-display').textContent = '@' + currentUser.username;
+    }
 
-    videos.forEach((v) => {
-      const card = document.createElement('div');
-      card.className = 'video-card';
-      card.innerHTML = `
-        <video src="${v.url}" loop playsinline muted></video>
-        <div class="overlay">
-          <h3>${v.user}</h3>
-          <p>${v.desc}</p>
-        </div>
-        <div class="actions">
-          <div>
-            <button class="btn like-btn">♥</button>
-            <div class="count">${v.likes}</div>
-          </div>
-        </div>
-      `;
-      
-      const video = card.querySelector('video');
-      card.addEventListener('click', (e) => {
-        if (e.target.classList.contains('like-btn')) return;
-        video.muted = false;
-        video.paused ? video.play() : video.pause();
-      });
+    async function handleAuth(type) {
+      const username = document.getElementById('auth-username').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const msg = document.getElementById('auth-message');
+      msg.textContent = 'Connecting...';
 
-      const likeBtn = card.querySelector('.like-btn');
-      const countEl = card.querySelector('.count');
-      likeBtn.addEventListener('click', () => {
-        const isLiked = likeBtn.classList.toggle('liked');
-        countEl.textContent = isLiked ? v.likes + 1 : v.likes;
-      });
-
-      feed.appendChild(card);
-    });
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        const video = entry.target.querySelector('video');
-        if (entry.isIntersecting) {
-          video.play().catch(() => {});
+      try {
+        const res = await fetch(`${API_URL}?action=${type}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msg.textContent = data.error || 'Authentication failed';
         } else {
-          video.pause();
-          video.currentTime = 0;
+          currentUser = data;
+          localStorage.setItem('boltvids_user', JSON.stringify(data));
+          msg.textContent = '';
+          updateUserUI();
+          switchTab('feed');
         }
-      });
-    }, { threshold: 0.7 });
+      } catch (e) {
+        msg.textContent = 'Could not reach grandmagnum.eu';
+      }
+    }
 
-    document.querySelectorAll('.video-card').forEach(card => observer.observe(card));
+    function handleLogout() {
+      currentUser = null;
+      localStorage.removeItem('boltvids_user');
+      updateUserUI();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(`${tab}-screen`).classList.add('active');
+      closeComments();
+
+      const nav = document.getElementById('bottom-nav');
+      if (tab === 'feed') {
+        nav.classList.remove('menu-mode');
+        nav.classList.add('video-mode');
+        loadVideos();
+      } else {
+        nav.classList.remove('video-mode');
+        nav.classList.add('menu-mode');
+        document.querySelectorAll('video').forEach(v => v.pause());
+      }
+    }
+
+    async function loadVideos() {
+      const feed = document.getElementById('feed-screen');
+      try {
+        const res = await fetch(`${API_URL}?action=videos`);
+        const data = await res.json();
+        const videos = data.videos || [];
+
+        if (videos.length === 0) {
+          feed.innerHTML = `<div class="empty-state"><h3>No videos yet!</h3><p style="margin-top:8px;">Tap Create below to film or upload the first BoltVid.</p></div>`;
+          return;
+        }
+
+        feed.innerHTML = '';
+        videos.forEach(v => {
+          const card = document.createElement('div');
+          card.className = 'video-card';
+          card.innerHTML = `
+            <video src="${v.video_url}" loop playsinline muted></video>
+            <div class="overlay">
+              <h3>@${v.username}</h3>
+              <p>${v.title}</p>
+            </div>
+            <div class="actions">
+              <div class="action-item" onclick="likeVideo(${v.id}, this)">
+                <button class="action-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                </button>
+                <span class="count">${v.likes}</span>
+              </div>
+              <div class="action-item" onclick="openComments(${v.id})">
+                <button class="action-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </button>
+                <span class="count">Chat</span>
+              </div>
+              <div class="action-item" onclick="shareVideo('${v.title.replace(/'/g, "\'")}', '${v.video_url}')">
+                <button class="action-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                </button>
+                <span class="count">Share</span>
+              </div>
+            </div>
+          `;
+
+          const video = card.querySelector('video');
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('.actions')) return;
+            video.muted = false;
+            video.paused ? video.play() : video.pause();
+          });
+
+          feed.appendChild(card);
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            const video = entry.target.querySelector('video');
+            if (entry.isIntersecting) video.play().catch(() => {});
+            else { video.pause(); video.currentTime = 0; }
+          });
+        }, { threshold: 0.7 });
+
+        document.querySelectorAll('.video-card').forEach(c => observer.observe(c));
+      } catch (e) {
+        feed.innerHTML = `<div class="empty-state">Error connecting to grandmagnum.eu/boltvids/api.php</div>`;
+      }
+    }
+
+    function handleFileSelect(input) {
+      if (input.files && input.files[0]) {
+        selectedVideoFile = input.files[0];
+        document.getElementById('selected-file-name').textContent = `Selected: ${selectedVideoFile.name}`;
+      }
+    }
+
+    async function uploadVideo() {
+      if (!currentUser) return alert('Please log in first.');
+      const title = document.getElementById('video-title').value.trim();
+      if (!selectedVideoFile) return alert('Please film or choose a video first.');
+      if (!title) return alert('Please enter a video title.');
+
+      const btn = document.getElementById('upload-btn');
+      const progress = document.getElementById('upload-progress');
+      btn.disabled = true;
+      progress.textContent = 'Uploading to grandmagnum.eu...';
+
+      const formData = new FormData();
+      formData.append('token', currentUser.token);
+      formData.append('title', title);
+      formData.append('video', selectedVideoFile);
+
+      try {
+        const res = await fetch(`${API_URL}?action=upload`, { method: 'POST', body: formData });
+        const data = await res.json();
+        btn.disabled = false;
+
+        if (!res.ok) {
+          progress.textContent = data.error || 'Upload failed';
+        } else {
+          selectedVideoFile = null;
+          document.getElementById('video-title').value = '';
+          document.getElementById('selected-file-name').textContent = '';
+          progress.textContent = '';
+          switchTab('feed');
+        }
+      } catch (e) {
+        btn.disabled = false;
+        progress.textContent = 'Upload failed (file may exceed server size limit)';
+      }
+    }
+
+    async function likeVideo(videoId, el) {
+      if (el.dataset.liked) return;
+      el.dataset.liked = 'true';
+      el.querySelector('.action-btn').classList.add('liked');
+      const countSpan = el.querySelector('.count');
+      countSpan.textContent = parseInt(countSpan.textContent) + 1;
+      await fetch(`${API_URL}?action=like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ video_id: videoId })
+      });
+    }
+
+    async function openComments(videoId) {
+      activeVideoIdForComments = videoId;
+      document.getElementById('comments-drawer').classList.add('open');
+      const list = document.getElementById('comments-list');
+      list.innerHTML = '<p style="color:#94a3b8; font-size:13px;">Loading comments...</p>';
+
+      const res = await fetch(`${API_URL}?action=comments&video_id=${videoId}`);
+      const data = await res.json();
+      const comments = data.comments || [];
+      list.innerHTML = comments.length
+        ? comments.map(c => `<div class="comment-item"><div class="comment-user">@${c.username}</div><div class="comment-text">${c.text}</div></div>`).join('')
+        : '<p style="color:#94a3b8; font-size:13px;">No comments yet. Be the first!</p>';
+    }
+
+    function closeComments() {
+      document.getElementById('comments-drawer').classList.remove('open');
+    }
+
+    async function postComment() {
+      if (!currentUser) return alert('Log in on the Profile tab to comment!');
+      const input = document.getElementById('comment-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      await fetch(`${API_URL}?action=comment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: currentUser.token, video_id: activeVideoIdForComments, text })
+      });
+      openComments(activeVideoIdForComments);
+    }
+
+    function shareVideo(title, url) {
+      if (navigator.share) {
+        navigator.share({ title: `Watch "${title}" on BoltVids`, url: url }).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(url);
+        alert('Video link copied to clipboard!');
+      }
+    }
+
+    updateUserUI();
+    loadVideos();
   </script>
 </body>
 </html>
